@@ -3,6 +3,7 @@ package com.waqanah.app.ui.quran
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.waqanah.app.WaqanahApplication
 import com.waqanah.app.data.local.WaqanahPreferences
 import com.waqanah.app.data.network.QuranApiService
 import com.waqanah.app.data.repository.QuranRepositoryImpl
@@ -34,6 +35,7 @@ data class QuranUiState(
 
 class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val app = application as WaqanahApplication
     private val preferences = WaqanahPreferences(application)
 
     private val retrofit = Retrofit.Builder()
@@ -61,6 +63,19 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         loadMetadataAndInitialAyah()
     }
 
+    fun loadCurrentAyah() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+
+            val currentDraw = app.ayahEngine.current()
+            if (currentDraw != null) {
+                displayShortAyah(currentDraw.ayah)
+            } else {
+                fetchAyah(currentSurah, currentAyah)
+            }
+        }
+    }
+
     private fun loadMetadataAndInitialAyah() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
@@ -85,7 +100,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            fetchAyah(currentSurah, currentAyah)
+            loadCurrentAyah()
         }
     }
 
@@ -118,14 +133,81 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun displayShortAyah(shortAyah: com.waqanah.app.service.ayah.ShortAyah) {
+        currentSurah = shortAyah.surah
+        currentAyah = shortAyah.ayah
+        val currentState = _uiState.value
+
+        if (currentState.selectedTranslationId == "en.sahih") {
+            val detail = AyahDetail(
+                number = 0,
+                numberInSurah = shortAyah.ayah,
+                surahNumber = shortAyah.surah,
+                surahNameArabic = "Surah ${shortAyah.surah}",
+                surahNameEnglish = "Surah ${shortAyah.surah}",
+                arabicText = shortAyah.arabic,
+                translationText = shortAyah.english,
+                translationLanguage = "en",
+                audioUrl = null
+            )
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                ayahDetail = detail,
+                errorMessage = null
+            )
+        } else {
+            viewModelScope.launch {
+                getDailyAyahUseCase(
+                    surahNumber = shortAyah.surah,
+                    ayahNumber = shortAyah.ayah,
+                    translationId = currentState.selectedTranslationId,
+                    reciterId = currentState.selectedReciterId
+                ).collect { result ->
+                    result.onSuccess { detail ->
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            ayahDetail = detail,
+                            errorMessage = null
+                        )
+                    }.onFailure {
+                        val fallbackDetail = AyahDetail(
+                            number = 0,
+                            numberInSurah = shortAyah.ayah,
+                            surahNumber = shortAyah.surah,
+                            surahNameArabic = "Surah ${shortAyah.surah}",
+                            surahNameEnglish = "Surah ${shortAyah.surah}",
+                            arabicText = shortAyah.arabic,
+                            translationText = shortAyah.english,
+                            translationLanguage = "en",
+                            audioUrl = null
+                        )
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            ayahDetail = fallbackDetail,
+                            errorMessage = null
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun loadNextRandomAyah() {
         audioPlayer.stopAudio()
-        val popularSurahsAndAyahs = listOf(
-            Pair(1, 1), Pair(2, 255), Pair(2, 286), Pair(3, 190),
-            Pair(24, 35), Pair(36, 58), Pair(55, 13), Pair(67, 1), Pair(112, 1)
-        )
-        val nextPair = popularSurahsAndAyahs[Random.nextInt(popularSurahsAndAyahs.size)]
-        fetchAyah(nextPair.first, nextPair.second)
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            val refreshed = app.ayahEngine.refresh()
+            if (refreshed != null) {
+                displayShortAyah(refreshed.ayah)
+            } else {
+                val popularSurahsAndAyahs = listOf(
+                    Pair(1, 1), Pair(2, 255), Pair(2, 286), Pair(3, 190),
+                    Pair(24, 35), Pair(36, 58), Pair(55, 13), Pair(67, 1), Pair(112, 1)
+                )
+                val nextPair = popularSurahsAndAyahs[Random.nextInt(popularSurahsAndAyahs.size)]
+                fetchAyah(nextPair.first, nextPair.second)
+            }
+        }
     }
 
     fun selectTranslation(translationId: String) {

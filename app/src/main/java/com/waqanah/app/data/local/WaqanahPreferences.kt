@@ -123,6 +123,30 @@ class WaqanahPreferences(private val context: Context) {
         prefs[KEY_LOCK_BLOCKED_OFF_ATTEMPTS] ?: 0
     }
 
+    val ayahBagSeedFlow: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_BAG_SEED] ?: 0L
+    }
+
+    val ayahBagCursorFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_BAG_CURSOR] ?: 0
+    }
+
+    val ayahBagPoolSizeFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_BAG_POOL_SIZE] ?: 0
+    }
+
+    val ayahCurrentIndexFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_CURRENT_INDEX] ?: -1
+    }
+
+    val ayahCurrentDayFlow: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_CURRENT_DAY] ?: -1L
+    }
+
+    val ayahCurrentSourceFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AYAH_CURRENT_SOURCE] ?: "DAILY"
+    }
+
     val blockedPackagesFlow: Flow<Set<String>> = hiddenByWaqanahFlow.map { it.keys }
 
     suspend fun updateTranslation(translationId: String) {
@@ -278,6 +302,25 @@ class WaqanahPreferences(private val context: Context) {
         }
     }
 
+    suspend fun saveAyahDraw(bag: com.waqanah.app.service.ayah.BagState, index: Int, day: Long, source: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_AYAH_BAG_SEED] = bag.seed
+            prefs[KEY_AYAH_BAG_CURSOR] = bag.cursor
+            prefs[KEY_AYAH_BAG_POOL_SIZE] = bag.poolSize
+            prefs[KEY_AYAH_CURRENT_INDEX] = index
+            prefs[KEY_AYAH_CURRENT_DAY] = day
+            prefs[KEY_AYAH_CURRENT_SOURCE] = source
+        }
+    }
+
+    suspend fun saveAyahDaily(index: Int, day: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_AYAH_CURRENT_INDEX] = index
+            prefs[KEY_AYAH_CURRENT_DAY] = day
+            prefs[KEY_AYAH_CURRENT_SOURCE] = "DAILY"
+        }
+    }
+
     companion object {
         private val KEY_SELECTED_TRANSLATION = stringPreferencesKey("selected_translation")
         private val KEY_SELECTED_RECITER = stringPreferencesKey("selected_reciter")
@@ -300,6 +343,12 @@ class WaqanahPreferences(private val context: Context) {
         private val KEY_LOCK_LOCKOUT_UNTIL = longPreferencesKey("lock_lockout_until")
         private val KEY_LOCK_LAST_SEEN_WALL = longPreferencesKey("lock_last_seen_wall")
         private val KEY_LOCK_BLOCKED_OFF_ATTEMPTS = intPreferencesKey("lock_blocked_off_attempts")
+        private val KEY_AYAH_BAG_SEED = longPreferencesKey("ayah_bag_seed")
+        private val KEY_AYAH_BAG_CURSOR = intPreferencesKey("ayah_bag_cursor")
+        private val KEY_AYAH_BAG_POOL_SIZE = intPreferencesKey("ayah_bag_pool_size")
+        private val KEY_AYAH_CURRENT_INDEX = intPreferencesKey("ayah_current_index")
+        private val KEY_AYAH_CURRENT_DAY = longPreferencesKey("ayah_current_day")
+        private val KEY_AYAH_CURRENT_SOURCE = stringPreferencesKey("ayah_current_source")
 
         val DEFAULT_BLOCKED_PACKAGES = BuiltInLists.blocklist
     }

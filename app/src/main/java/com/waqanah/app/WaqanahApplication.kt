@@ -21,6 +21,9 @@ class WaqanahApplication : Application() {
     lateinit var enforcementManager: EnforcementManager
         private set
 
+    lateinit var ayahEngine: com.waqanah.app.service.ayah.AyahEngine
+        private set
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -29,6 +32,8 @@ class WaqanahApplication : Application() {
         deviceOwnerManager = DeviceOwnerManager(this)
         commitmentManager = com.waqanah.app.service.lock.CommitmentManager(this, deviceOwnerManager, preferences)
         enforcementManager = EnforcementManager(this, deviceOwnerManager, commitmentManager)
+        val ayahPool = com.waqanah.app.service.ayah.AyahPool(this)
+        ayahEngine = com.waqanah.app.service.ayah.AyahEngine(ayahPool, preferences)
 
         applicationScope.launch {
             ShieldServiceController.sync(this@WaqanahApplication)

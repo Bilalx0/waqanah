@@ -24,6 +24,9 @@ class WaqanahApplication : Application() {
     lateinit var ayahEngine: com.waqanah.app.service.ayah.AyahEngine
         private set
 
+    lateinit var audioController: com.waqanah.app.service.audio.AudioController
+        private set
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -34,6 +37,7 @@ class WaqanahApplication : Application() {
         enforcementManager = EnforcementManager(this, deviceOwnerManager, commitmentManager)
         val ayahPool = com.waqanah.app.service.ayah.AyahPool(this)
         ayahEngine = com.waqanah.app.service.ayah.AyahEngine(ayahPool, preferences)
+        audioController = com.waqanah.app.service.audio.AudioController(this)
 
         applicationScope.launch {
             ShieldServiceController.sync(this@WaqanahApplication)

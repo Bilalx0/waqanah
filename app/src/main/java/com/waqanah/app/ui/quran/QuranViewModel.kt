@@ -13,7 +13,6 @@ import com.waqanah.app.domain.usecase.GetDailyAyahUseCase
 import com.waqanah.app.domain.usecase.GetRecitersListUseCase
 import com.waqanah.app.domain.usecase.GetTranslationsListUseCase
 import com.waqanah.app.service.audio.AudioPlayerState
-import com.waqanah.app.service.audio.QuranAudioPlayer
 import com.waqanah.app.service.ayah.ShortAyah
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +51,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val getTranslationsListUseCase = GetTranslationsListUseCase(repository)
     private val getRecitersListUseCase = GetRecitersListUseCase(repository)
 
-    val audioPlayer = QuranAudioPlayer(application)
+    val audioPlayer = app.audioController
     val audioPlayerState: StateFlow<AudioPlayerState> = audioPlayer.playerState
 
     private val _uiState = MutableStateFlow(QuranUiState())
@@ -260,19 +259,17 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleAudioPlayback() {
         val currentAudioState = audioPlayerState.value
-        val audioUrl = _uiState.value.ayahDetail?.audioUrl
+        val detail = _uiState.value.ayahDetail
+        val audioUrl = detail?.audioUrl
 
         if (currentAudioState.isPlaying) {
             audioPlayer.pauseAudio()
         } else {
-            if (audioUrl != null) {
-                audioPlayer.playAyah(audioUrl)
+            if (audioUrl != null && detail != null) {
+                val title = app.getString(com.waqanah.app.R.string.surah_ref_format, detail.surahNumber, detail.numberInSurah)
+                val artist = _uiState.value.reciters.find { it.identifier == _uiState.value.selectedReciterId }?.englishName
+                audioPlayer.playAyah(audioUrl, title, artist)
             }
         }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        audioPlayer.releasePlayer()
     }
 }

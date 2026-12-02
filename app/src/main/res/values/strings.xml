@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Waqanah</string>
     <string name="surah_ref_format">Surah %1$d, ayah %2$d</string>
+    <string name="playback_channel_name">Quran recitation</string>
 
     <!-- Shield Mode Checklist & Instructions -->
     <string name="enable_shield_mode_title">Enable Shield mode</string>

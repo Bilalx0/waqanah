@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -187,8 +188,13 @@ fun QuranReflectionScreen(
                         modifier = Modifier.padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        val headerText = if (detail.surahNameArabic.isBlank() && detail.surahNameEnglish.isBlank()) {
+                            stringResource(com.waqanah.app.R.string.surah_ref_format, detail.surahNumber, detail.numberInSurah)
+                        } else {
+                            "${detail.surahNameArabic} • ${detail.surahNameEnglish} (${detail.surahNumber}:${detail.numberInSurah})"
+                        }
                         Text(
-                            text = "${detail.surahNameArabic} • ${detail.surahNameEnglish} (${detail.surahNumber}:${detail.numberInSurah})",
+                            text = headerText,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary

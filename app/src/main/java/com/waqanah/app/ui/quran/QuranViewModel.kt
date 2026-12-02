@@ -14,6 +14,8 @@ import com.waqanah.app.domain.usecase.GetRecitersListUseCase
 import com.waqanah.app.domain.usecase.GetTranslationsListUseCase
 import com.waqanah.app.service.audio.AudioPlayerState
 import com.waqanah.app.service.audio.QuranAudioPlayer
+import com.waqanah.app.service.ayah.ShortAyah
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +60,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     private var currentSurah: Int = 2
     private var currentAyah: Int = 255
+    private var currentShort: ShortAyah? = null
+    private var displayJob: Job? = null
 
     init {
         loadMetadataAndInitialAyah()
@@ -65,12 +69,18 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadCurrentAyah() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-
             val currentDraw = app.ayahEngine.current()
             if (currentDraw != null) {
+                if (currentDraw.ayah.surah == currentShort?.surah &&
+                    currentDraw.ayah.ayah == currentShort?.ayah &&
+                    _uiState.value.ayahDetail != null &&
+                    _uiState.value.errorMessage == null
+                ) {
+                    return@launch
+                }
                 displayShortAyah(currentDraw.ayah)
             } else {
+                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
                 fetchAyah(currentSurah, currentAyah)
             }
         }
@@ -133,63 +143,79 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun displayShortAyah(shortAyah: com.waqanah.app.service.ayah.ShortAyah) {
-        currentSurah = shortAyah.surah
-        currentAyah = shortAyah.ayah
-        val currentState = _uiState.value
+    private fun showBundled(short: ShortAyah, translationText: String) {
+        val detail = AyahDetail(
+            number = 0,
+            numberInSurah = short.ayah,
+            surahNumber = short.surah,
+            surahNameArabic = "",
+            surahNameEnglish = "",
+            arabicText = short.arabic,
+            translationText = translationText,
+            translationLanguage = "en",
+            audioUrl = null
+        )
+        _uiState.value = _uiState.value.copy(
+            isLoading = false,
+            ayahDetail = detail,
+            errorMessage = null
+        )
+    }
 
-        if (currentState.selectedTranslationId == "en.sahih") {
-            val detail = AyahDetail(
-                number = 0,
-                numberInSurah = shortAyah.ayah,
-                surahNumber = shortAyah.surah,
-                surahNameArabic = "Surah ${shortAyah.surah}",
-                surahNameEnglish = "Surah ${shortAyah.surah}",
-                arabicText = shortAyah.arabic,
-                translationText = shortAyah.english,
-                translationLanguage = "en",
-                audioUrl = null
-            )
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                ayahDetail = detail,
-                errorMessage = null
-            )
-        } else {
-            viewModelScope.launch {
-                getDailyAyahUseCase(
-                    surahNumber = shortAyah.surah,
-                    ayahNumber = shortAyah.ayah,
-                    translationId = currentState.selectedTranslationId,
-                    reciterId = currentState.selectedReciterId
-                ).collect { result ->
-                    result.onSuccess { detail ->
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            ayahDetail = detail,
-                            errorMessage = null
-                        )
-                    }.onFailure {
-                        val fallbackDetail = AyahDetail(
-                            number = 0,
-                            numberInSurah = shortAyah.ayah,
-                            surahNumber = shortAyah.surah,
-                            surahNameArabic = "Surah ${shortAyah.surah}",
-                            surahNameEnglish = "Surah ${shortAyah.surah}",
-                            arabicText = shortAyah.arabic,
-                            translationText = shortAyah.english,
-                            translationLanguage = "en",
-                            audioUrl = null
+    private fun enrich(short: ShortAyah) {
+        displayJob?.cancel()
+        val targetTranslation = _uiState.value.selectedTranslationId
+        val targetReciter = _uiState.value.selectedReciterId
+
+        displayJob = viewModelScope.launch {
+            getDailyAyahUseCase(
+                surahNumber = short.surah,
+                ayahNumber = short.ayah,
+                translationId = targetTranslation,
+                reciterId = targetReciter
+            ).collect { result ->
+                result.onSuccess { networkDetail ->
+                    if (currentShort?.surah == short.surah &&
+                        currentShort?.ayah == short.ayah &&
+                        _uiState.value.selectedTranslationId == targetTranslation &&
+                        _uiState.value.selectedReciterId == targetReciter
+                    ) {
+                        val finalTranslation = if (targetTranslation == "en.sahih") short.english else networkDetail.translationText
+                        val enriched = networkDetail.copy(
+                            arabicText = short.arabic,
+                            translationText = finalTranslation
                         )
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            ayahDetail = fallbackDetail,
+                            ayahDetail = enriched,
                             errorMessage = null
                         )
+                    }
+                }.onFailure {
+                    if (currentShort?.surah == short.surah &&
+                        currentShort?.ayah == short.ayah &&
+                        _uiState.value.selectedTranslationId == targetTranslation &&
+                        _uiState.value.selectedReciterId == targetReciter
+                    ) {
+                        if (targetTranslation != "en.sahih") {
+                            val currentDetail = _uiState.value.ayahDetail
+                            if (currentDetail != null) {
+                                _uiState.value = _uiState.value.copy(
+                                    ayahDetail = currentDetail.copy(translationText = short.english)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun displayShortAyah(short: ShortAyah) {
+        currentShort = short
+        val initialTranslation = if (_uiState.value.selectedTranslationId == "en.sahih") short.english else ""
+        showBundled(short, initialTranslation)
+        enrich(short)
     }
 
     fun loadNextRandomAyah() {
@@ -213,13 +239,23 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     fun selectTranslation(translationId: String) {
         _uiState.value = _uiState.value.copy(selectedTranslationId = translationId)
         viewModelScope.launch { preferences.updateTranslation(translationId) }
-        fetchAyah(currentSurah, currentAyah)
+        val activeShort = currentShort
+        if (activeShort != null) {
+            displayShortAyah(activeShort)
+        } else {
+            fetchAyah(currentSurah, currentAyah)
+        }
     }
 
     fun selectReciter(reciterId: String) {
         _uiState.value = _uiState.value.copy(selectedReciterId = reciterId)
         viewModelScope.launch { preferences.updateReciter(reciterId) }
-        fetchAyah(currentSurah, currentAyah)
+        val activeShort = currentShort
+        if (activeShort != null) {
+            displayShortAyah(activeShort)
+        } else {
+            fetchAyah(currentSurah, currentAyah)
+        }
     }
 
     fun toggleAudioPlayback() {

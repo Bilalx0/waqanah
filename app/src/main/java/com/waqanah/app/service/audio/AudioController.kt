@@ -42,7 +42,20 @@ class AudioController(context: Context) {
             _playerState.value = _playerState.value.copy(isLoading = true)
             try {
                 val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-                val future = MediaController.Builder(appContext, token).buildAsync()
+                val future = MediaController.Builder(appContext, token)
+                    .setListener(object : MediaController.Listener {
+                        override fun onDisconnected(controller: MediaController) {
+                            this@AudioController.controller = null
+                            this@AudioController.controllerFuture = null
+                            this@AudioController.pendingAction = null
+                            _playerState.value = AudioStateMapper.map(
+                                isPlaying = false,
+                                playbackState = Player.STATE_IDLE,
+                                hasError = false
+                            )
+                        }
+                    })
+                    .buildAsync()
                 controllerFuture = future
 
                 future.addListener({
@@ -55,6 +68,8 @@ class AudioController(context: Context) {
                         action?.invoke()
                     } catch (e: Exception) {
                         Log.e(TAG, "MediaController connection failed: ${e.javaClass.simpleName}")
+                        controllerFuture?.let { MediaController.releaseFuture(it) }
+                        controllerFuture = null
                         _playerState.value = AudioStateMapper.map(
                             isPlaying = false,
                             playbackState = Player.STATE_IDLE,
@@ -66,6 +81,8 @@ class AudioController(context: Context) {
                 }, ContextCompat.getMainExecutor(appContext))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed initializing SessionToken: ${e.javaClass.simpleName}")
+                controllerFuture?.let { MediaController.releaseFuture(it) }
+                controllerFuture = null
                 _playerState.value = AudioStateMapper.map(
                     isPlaying = false,
                     playbackState = Player.STATE_IDLE,
@@ -131,15 +148,31 @@ class AudioController(context: Context) {
     }
 
     fun pauseAudio() {
-        controller?.pause()
+        pendingAction = null
+        val ctrl = controller
+        if (ctrl != null) {
+            ctrl.pause()
+        } else {
+            _playerState.value = AudioStateMapper.map(
+                isPlaying = false,
+                playbackState = Player.STATE_IDLE,
+                hasError = false
+            )
+        }
     }
 
     fun stopAudio() {
-        controller?.run {
-            stop()
-            clearMediaItems()
+        pendingAction = null
+        val ctrl = controller
+        if (ctrl != null) {
+            ctrl.stop()
+            ctrl.clearMediaItems()
         }
-        _playerState.value = AudioPlayerState()
+        _playerState.value = AudioStateMapper.map(
+            isPlaying = false,
+            playbackState = Player.STATE_IDLE,
+            hasError = false
+        )
     }
 
     fun releaseController() {

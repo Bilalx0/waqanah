@@ -211,7 +211,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun displayShortAyah(short: ShortAyah) {
+        val previousShort = currentShort
         currentShort = short
+        if (previousShort != null && (previousShort.surah != short.surah || previousShort.ayah != short.ayah)) {
+            audioPlayer.stopAudio()
+        }
         val initialTranslation = if (_uiState.value.selectedTranslationId == "en.sahih") short.english else ""
         showBundled(short, initialTranslation)
         enrich(short)
@@ -247,6 +251,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectReciter(reciterId: String) {
+        audioPlayer.stopAudio()
         _uiState.value = _uiState.value.copy(selectedReciterId = reciterId)
         viewModelScope.launch { preferences.updateReciter(reciterId) }
         val activeShort = currentShort
@@ -265,7 +270,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         if (currentAudioState.isPlaying) {
             audioPlayer.pauseAudio()
         } else {
-            if (audioUrl != null && detail != null) {
+            if (audioUrl != null) {
                 val title = app.getString(com.waqanah.app.R.string.surah_ref_format, detail.surahNumber, detail.numberInSurah)
                 val artist = _uiState.value.reciters.find { it.identifier == _uiState.value.selectedReciterId }?.englishName
                 audioPlayer.playAyah(audioUrl, title, artist)

@@ -2,6 +2,12 @@
     <string name="app_name">Waqanah</string>
     <string name="surah_ref_format">Surah %1$d, ayah %2$d</string>
     <string name="playback_channel_name">Quran recitation</string>
+    <string name="widget_translation_toggle">EN</string>
+    <string name="cd_widget_play">Play recitation</string>
+    <string name="cd_widget_pause">Pause recitation</string>
+    <string name="cd_widget_refresh">Next ayah</string>
+    <string name="widget_empty">Open Waqanah to load an ayah</string>
+    <string name="widget_audio_unavailable">Audio needs an internet connection.</string>
 
     <!-- Shield Mode Checklist & Instructions -->
     <string name="enable_shield_mode_title">Enable Shield mode</string>

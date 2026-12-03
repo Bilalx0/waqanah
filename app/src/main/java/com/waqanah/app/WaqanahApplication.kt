@@ -39,6 +39,8 @@ class WaqanahApplication : Application() {
         ayahEngine = com.waqanah.app.service.ayah.AyahEngine(ayahPool, preferences)
         audioController = com.waqanah.app.service.audio.AudioController(this)
 
+        com.waqanah.app.ui.widget.WidgetSyncBridge.start(this, applicationScope)
+
         applicationScope.launch {
             ShieldServiceController.sync(this@WaqanahApplication)
         }
